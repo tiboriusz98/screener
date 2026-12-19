@@ -5,7 +5,7 @@
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2850c8">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#f4f6f9;--sf:#fff;--tx:#151a22;--mt:#5b6575;--ln:#dfe4ea;--ac:#2850c8;--c1:#c42f2f;--c2:#d4602a;--c3:#a97b05;--c4:#1c8548;--c5:#2970c4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark}
+:root{--bg:#f4f6f9;--sf:#fff;--tx:#151a22;--mt:#5b6575;--ln:#dfe4ea;--ac:#2850c8;--c1:#c42f2f;--c2:#d4602a;--c3:#a97b05;--c4:#1c8548;--c5:#2970c4;--c6:#8a45c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141a;--sf:#1a2029;--tx:#e8ecf2;--mt:#97a2b3;--ln:#2a3340;--ac:#7c9cff;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#10141a;--sf:#1a2029;--tx:#e8ecf2;--mt:#97a2b3;--ln:#2a3340;--ac:#7c9cff;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -48,7 +48,8 @@ const CATS=[
 {k:2,n:"UNDER 112",r:"Di bawah MA 112 dan 224, di atas MA 300",c:"--c2"},
 {k:3,n:"POTENSI RICE BOWL",r:"Di bawah MA 224, di atas MA 112",c:"--c3"},
 {k:4,n:"UPTREND RICE BOWL",r:"Di atas MA 112, 224, dan 300",c:"--c4"},
-{k:5,n:"RANGING UPTREND",r:"Di atas MA 224 dan 300, di bawah MA 112",c:"--c5"}];
+{k:5,n:"RANGING UPTREND",r:"Di atas MA 224 dan 300, di bawah MA 112",c:"--c5"},
+{k:6,n:"MOMENTUM PENDEK",r:"Di atas MA 3, 5, 10, dan 20; naik 2 hari berturut-turut",c:"--c6"}];
 const REC=3,MIN=300+REC,KEEP=450;
 const cls=(c,a,b,d)=>c<a&&c<b&&c<d?1:c<a&&c<b&&c>d?2:c<b&&c>a?3:c>a&&c>b&&c>d?4:c>b&&c>d&&c<a?5:0;
 /* ---------- CSV ---------- */
@@ -107,11 +108,14 @@ function run(){const R={all:{},fresh:{},skip:0,stale:0,total:0};for(const c of C
 const st=stats(),nd=st.l?dt(st.l):null;
 for(const t in DB){const o=DB[t],k=[...o.m.keys()].sort((a,b)=>a-b),n=k.length;R.total++;
 if(nd&&(nd-dt(k[n-1]))/864e5>10){R.stale++;continue}
-if(n<MIN){R.skip++;continue}
 const cl=k.map(x=>o.m.get(x)),P=[0];for(const v of cl)P.push(P[P.length-1]+v);
 const ma=(i,p)=>(P[i+1]-P[i+1-p])/p,at=i=>cls(cl[i],ma(i,112),ma(i,224),ma(i,300));
+const sh=i=>i>=19&&[3,5,10,20].every(p=>cl[i]>ma(i,p))&&cl[i]>cl[i-1]&&cl[i-1]>cl[i-2];
+if(sh(n-1)){const it6={t,n:o.n,cat:6,sp:cl.slice(-30),c:cl[n-1],g:[3,5,10,20].map(p=>(cl[n-1]/ma(n-1,p)-1)*100).concat([(cl[n-1]/cl[n-2]-1)*100,(cl[n-2]/cl[n-3]-1)*100]),gl:["MA3","MA5","MA10","MA20","Hari ini","Kemarin"]};
+R.all[6].push(it6);let s6=1;while(s6<=REC&&sh(n-1-s6))s6++;if(s6<=REC)R.fresh[6].push({...it6,ago:s6-1})}
+if(n<MIN){R.skip++;continue}
 const c0=at(n-1);if(!c0)continue;
-const it={t,n:o.n,cat:c0,sp:cl.slice(-90),c:cl[n-1],g:[112,224,300].map(p=>(cl[n-1]/ma(n-1,p)-1)*100)};
+const it={t,n:o.n,cat:c0,sp:cl.slice(-90),c:cl[n-1],g:[112,224,300].map(p=>(cl[n-1]/ma(n-1,p)-1)*100),gl:["MA112","MA224","MA300"]};
 R.all[c0].push(it);let s=1;while(s<=REC&&at(n-1-s)===c0)s++;
 if(s<=REC)R.fresh[c0].push({...it,ago:s-1,from:at(n-1-s)})}
 const by=(a,b)=>a.t<b.t?-1:1;for(const c of CATS){R.all[c.k].sort(by);R.fresh[c.k].sort((a,b)=>a.ago-b.ago||by(a,b))}
@@ -124,8 +128,8 @@ const $=document.getElementById("v");
 const hue=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;return h};
 const av=t=>`<div class="av" style="background:hsl(${hue(t)} 52% 42%)"><span>${esc(t.slice(0,2))}</span><img src="logos/${esc(t)}.png" alt="" onerror="this.remove()"></div>`;
 const spark=(a,c)=>{const mn=Math.min(...a),mx=Math.max(...a),w=96,h=32;const p=a.map((v,i)=>(i/(a.length-1)*w).toFixed(1)+","+(h-2-(v-mn)/(mx-mn||1)*(h-4)).toFixed(1)).join(" ");return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${p}" fill="none" stroke="var(${c})" stroke-width="1.8" stroke-linejoin="round"/></svg>`};
-function tile(x,showCat){const k=CATS[x.cat-1];return `<div class="tile" style="border-left-color:var(${k.c})"><div class="top">${av(x.t)}<div class="mid"><b>${esc(x.t)}</b><div class="s">${esc(x.n)}</div></div><div class="rt">${spark(x.sp,k.c)}<b>${fp(x.c)}</b></div></div><div class="g"><span>MA112 ${pc(x.g[0])}</span><span>MA224 ${pc(x.g[1])}</span><span>MA300 ${pc(x.g[2])}</span></div>`+
-(x.ago!==undefined?`<div class="pl"><i>${x.ago?x.ago+" hari lalu":"Masuk hari ini"}</i><i>dari: ${x.from?CATS[x.from-1].n:"di luar kategori"}</i>${showCat?`<i>${k.n}</i>`:""}</div>`:"")+`</div>`}
+function tile(x,showCat){const k=CATS[x.cat-1];return `<div class="tile" style="border-left-color:var(${k.c})"><div class="top">${av(x.t)}<div class="mid"><b>${esc(x.t)}</b><div class="s">${esc(x.n)}</div></div><div class="rt">${spark(x.sp,k.c)}<b>${fp(x.c)}</b></div></div><div class="g">${x.g.map((v,i)=>`<span>${x.gl[i]} ${pc(v)}</span>`).join("")}</div>`+
+(x.ago!==undefined?`<div class="pl"><i>${x.ago?x.ago+" hari lalu":"Masuk hari ini"}</i>${x.cat<6?`<i>dari: ${x.from?CATS[x.from-1].n:"di luar kategori"}</i>`:""}${showCat?`<i>${k.n}</i>`:""}</div>`:"")+`</div>`}
 const list=(a,m,sc)=>a.length?a.map(x=>tile(x,sc)).join(""):`<p class="mt">${m}</p>`;
 const empty=()=>`<div class="card" style="border-left-width:1px;flex-direction:column;text-align:center"><p>Belum ada data harga.<br>Buka tab Data lalu impor file CSV (minimal ${MIN} hari bursa).</p><button class="btn" onclick="go('dat')">Buka Data</button></div>`;
 function paint(){["scr","new","dat"].forEach((k,i)=>document.getElementById("n"+i).className=S.v===k?"on":"");
