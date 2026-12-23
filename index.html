@@ -44,14 +44,14 @@ h1{font-size:22px;letter-spacing:-.3px}
 <nav><button id="n0" onclick="go('scr')">Screener</button><button id="n1" onclick="go('new')">Baru Masuk</button><button id="n2" onclick="go('dat')">Data</button></nav>
 <script>
 const CATS=[
-{k:1,n:"UNDER ALL MA",r:"Di bawah MA 112, 224, dan 300",c:"--c1"},
-{k:2,n:"UNDER 112",r:"Di bawah MA 112 dan 224, di atas MA 300",c:"--c2"},
+{k:1,n:"UNDER ALL MA",r:"Di bawah MA 112, 224, dan 448",c:"--c1"},
+{k:2,n:"UNDER 112",r:"Di bawah MA 112 dan 224, di atas MA 448",c:"--c2"},
 {k:3,n:"POTENSI RICE BOWL",r:"Di bawah MA 224, di atas MA 112",c:"--c3"},
-{k:4,n:"UPTREND RICE BOWL",r:"Di atas MA 112, 224, dan 300",c:"--c4"},
-{k:5,n:"RANGING UPTREND",r:"Di atas MA 224 dan 300, di bawah MA 112",c:"--c5"},
-{k:6,n:"MOMENTUM PENDEK",r:"Di atas MA 3, 5, 10, dan 20; naik 2 hari berturut-turut",c:"--c6"}];
-const REC=3,MIN=300+REC,KEEP=450;
-const cls=(c,a,b,d)=>c<a&&c<b&&c<d?1:c<a&&c<b&&c>d?2:c<b&&c>a?3:c>a&&c>b&&c>d?4:c>b&&c>d&&c<a?5:0;
+{k:4,n:"UPTREND RICE BOWL",r:"Di atas MA 112, 224, dan 448; susunan MA 112 > MA 224 > MA 448",c:"--c4"},
+{k:5,n:"RANGING UPTREND",r:"Di atas MA 224 dan 448, di bawah MA 112; susunan MA 112 > MA 224 > MA 448",c:"--c5"},
+{k:6,n:"MOMENTUM PENDEK",r:"Di atas MA 3, 5, 10, dan 20; closing 3 hari terakhir naik (hijau)",c:"--c6"}];
+const REC=3,MIN=448+REC,KEEP=520;
+const cls=(c,a,b,d)=>{const o=a>b&&b>d;return c<a&&c<b&&c<d?1:c<a&&c<b&&c>d?2:c<b&&c>a?3:c>a&&c>b&&c>d&&o?4:c>b&&c>d&&c<a&&o?5:0};
 /* ---------- CSV ---------- */
 function parseCsv(t){if(t.charCodeAt(0)===65279)t=t.slice(1);
 const ls=t.split("\n").filter(l=>l.trim()).slice(0,5);let D=",",best=0;
@@ -109,13 +109,13 @@ const st=stats(),nd=st.l?dt(st.l):null;
 for(const t in DB){const o=DB[t],k=[...o.m.keys()].sort((a,b)=>a-b),n=k.length;R.total++;
 if(nd&&(nd-dt(k[n-1]))/864e5>10){R.stale++;continue}
 const cl=k.map(x=>o.m.get(x)),P=[0];for(const v of cl)P.push(P[P.length-1]+v);
-const ma=(i,p)=>(P[i+1]-P[i+1-p])/p,at=i=>cls(cl[i],ma(i,112),ma(i,224),ma(i,300));
-const sh=i=>i>=19&&[3,5,10,20].every(p=>cl[i]>ma(i,p))&&cl[i]>cl[i-1]&&cl[i-1]>cl[i-2];
-if(sh(n-1)){const it6={t,n:o.n,cat:6,sp:cl.slice(-30),c:cl[n-1],g:[3,5,10,20].map(p=>(cl[n-1]/ma(n-1,p)-1)*100).concat([(cl[n-1]/cl[n-2]-1)*100,(cl[n-2]/cl[n-3]-1)*100]),gl:["MA3","MA5","MA10","MA20","Hari ini","Kemarin"]};
+const ma=(i,p)=>(P[i+1]-P[i+1-p])/p,at=i=>cls(cl[i],ma(i,112),ma(i,224),ma(i,448));
+const sh=i=>i>=19&&[3,5,10,20].every(p=>cl[i]>ma(i,p))&&cl[i]>cl[i-1]&&cl[i-1]>cl[i-2]&&cl[i-2]>cl[i-3];
+if(sh(n-1)){const it6={t,n:o.n,cat:6,sp:cl.slice(-30),c:cl[n-1],g:[3,5,10,20].map(p=>(cl[n-1]/ma(n-1,p)-1)*100).concat([(cl[n-1]/cl[n-2]-1)*100,(cl[n-2]/cl[n-3]-1)*100,(cl[n-3]/cl[n-4]-1)*100]),gl:["MA3","MA5","MA10","MA20","Hari ini","Kemarin","2 hr lalu"]};
 R.all[6].push(it6);let s6=1;while(s6<=REC&&sh(n-1-s6))s6++;if(s6<=REC)R.fresh[6].push({...it6,ago:s6-1})}
 if(n<MIN){R.skip++;continue}
 const c0=at(n-1);if(!c0)continue;
-const it={t,n:o.n,cat:c0,sp:cl.slice(-90),c:cl[n-1],g:[112,224,300].map(p=>(cl[n-1]/ma(n-1,p)-1)*100),gl:["MA112","MA224","MA300"]};
+const it={t,n:o.n,cat:c0,sp:cl.slice(-90),c:cl[n-1],g:[112,224,448].map(p=>(cl[n-1]/ma(n-1,p)-1)*100),gl:["MA112","MA224","MA448"]};
 R.all[c0].push(it);let s=1;while(s<=REC&&at(n-1-s)===c0)s++;
 if(s<=REC)R.fresh[c0].push({...it,ago:s-1,from:at(n-1-s)})}
 const by=(a,b)=>a.t<b.t?-1:1;for(const c of CATS){R.all[c.k].sort(by);R.fresh[c.k].sort((a,b)=>a.ago-b.ago||by(a,b))}
